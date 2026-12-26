@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lacak Pesanan</title>
+    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/sohadstudio/aset/main/Favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html-to-image untuk ekspor PNG identik -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js" crossorigin="anonymous"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Geist"', 'sans-serif'],
+                        mono: ['"Geist Mono"', 'monospace'],
+                    },
+                    colors: {
+                        brand: '#010101',
+                        sohad: '#010101',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            font-family: 'Geist', sans-serif;
+            background-color: #f3f4f6;
+            color: #010101;
+            margin: 0;
+            padding: 0;
+        }
+        .font-mono, .font-mono-order { font-family: 'Geist Mono', monospace; }
+        .num-geist { font-family: 'Geist', sans-serif; font-variant-numeric: tabular-nums; }
+
+        /* Container Nota tetap presisi untuk preview & ekspor PNG */
+        #notaCanvas {
+            width: 520px;
+            background-color: #ffffff;
+            color: #010101;
+            padding: 28px 26px 24px 26px;
+            box-sizing: border-box;
+        }
+        .nota-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .nota-table th {
+            background-color: #bebebe;
+            border: 1.5px solid #010101;
+            padding: 8px 6px;
+            font-size: 13px;
+            font-weight: 800;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+        .nota-table td {
+            border: 1.5px solid #010101;
+            padding: 7px 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            height: 31px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Publik -->
+    <header class="bg-[#010101] text-white border-b border-gray-800 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <img
+                    src="https://raw.githubusercontent.com/sohadstudio/aset/main/Logo%20Secondary%20Horizontal%20Transparan.png"
+                    alt="Sohad Studio"
+                    crossorigin="anonymous"
+                    onerror="this.style.display='none'; document.getElementById('headerLogoFallback').classList.remove('hidden');"
+                    class="h-8 sm:h-9 w-auto object-contain brightness-0 invert shrink-0"
+                >
+                <span class="h-6 w-px bg-gray-700 shrink-0" aria-hidden="true"></span>
+                <span class="text-sm sm:text-base font-extrabold tracking-wide text-white shrink-0">Lacak Pesanan</span>
+                <div id="headerLogoFallback" class="hidden flex items-center gap-2 shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-white text-[#010101] flex items-center justify-center font-extrabold text-sm">S</div>
+                    <span class="text-sm font-extrabold tracking-tight">Sohad Studio</span>
+                </div>
+            </div>
+            <a href="https://wa.me/6285111311421" target="_blank" rel="noopener" class="text-xs font-bold bg-white hover:bg-gray-100 text-[#010101] px-3.5 py-2 rounded-lg shrink-0 transition flex items-center gap-1.5 shadow-xs">
+                <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
+                <span>Bantuan Admin</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 sm:py-10 space-y-6">
+
+        <!-- Judul -->
+        <section class="text-center space-y-2 pt-1 pb-2">
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#010101]">
+                Lacak Status Pesanan
+            </h1>
+            <p class="text-xs sm:text-sm text-gray-500 max-w-xl mx-auto">
+                Pantau progres produksi, cetak, pengiriman, dan nota pesanan Sohad Studio secara langsung.
+            </p>
+        </section>
+
+        <!-- Kotak Pencarian -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-sm space-y-3 w-full">
+            <label for="searchOrderInput" class="block text-xs font-extrabold uppercase tracking-wider text-gray-500">
+                Nomor Pesanan
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input
+                        type="text"
+                        id="searchOrderInput"
+                        placeholder="Contoh: SHD2612224036..."
+                        onkeydown="if (event.key === 'Enter') handleSearchOrder(this.value)"
+                        class="w-full bg-gray-50 border border-gray-300 rounded-xl pl-11 pr-4 py-3 text-sm font-mono font-semibold text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#010101] focus:bg-white transition"
+                    >
+                </div>
+                <button
+                    type="button"
+                    id="btnSearchOrder"
+                    onclick="handleSearchOrder(document.getElementById('searchOrderInput').value)"
+                    class="w-full sm:w-auto bg-[#010101] hover:bg-gray-800 disabled:bg-gray-700 disabled:cursor-not-allowed text-white font-bold text-sm px-7 py-3 rounded-xl transition flex items-center justify-center gap-2 shrink-0 shadow-xs"
+                >
+                    <i id="btnSearchIcon" class="fa-solid fa-magnifying-glass"></i>
+                    <span id="btnSearchText">Lacak</span>
+                </button>
+            </div>
+            <p id="statusHint" class="text-xs text-gray-500">Masukkan nomor pesanan lalu tekan tombol Lacak.</p>
+        </section>
+
+        <!-- State Loading -->
+        <section id="loadingState" class="hidden bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-3 shadow-sm w-full">
+            <i class="fa-solid fa-circle-notch fa-spin text-3xl text-[#010101]"></i>
+            <p class="text-sm font-bold text-[#010101]">Mencari data pesanan...</p>
+            <p class="text-xs text-gray-500">Mohon tunggu sebentar, sedang memuat status terbaru.</p>
+        </section>
+
+        <!-- State Kosong -->
+        <section id="emptyState" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center space-y-2 w-full">
+            <i class="fa-solid fa-box-open text-3xl text-gray-400"></i>
+            <p id="emptyStateText" class="text-sm font-bold text-gray-700">Masukkan Nomor Pesanan lalu tekan Lacak untuk melihat progres.</p>
+        </section>
+
+        <!-- Hasil Pelacakan + Preview Nota -->
+        <section id="resultSection" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-2">
+
+            <!-- Kolom Kiri -->
+            <div id="trackingColumn" class="lg:col-span-7 space-y-4">
+                <div class="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-sm space-y-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold uppercase text-gray-500">Nomor Pesanan</div>
+                            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span id="resOrderCode" class="text-lg sm:text-xl font-mono font-extrabold text-[#010101] break-all">-</span>
+                            </div>
+                            <div id="resMeta" class="text-xs text-gray-600 mt-1">-</div>
+                        </div>
+                        <span id="resPaymentBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 shrink-0">LUNAS</span>
+                    </div>
+
+                    <div id="resInfoGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                            <div class="text-gray-500 font-bold uppercase">Sumber</div>
+                            <div id="resSource" class="font-extrabold text-sm text-[#010101] mt-0.5">-</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                            <div class="text-gray-500 font-bold uppercase">Pengiriman</div>
+                            <div id="resDelivery" class="font-extrabold text-sm text-[#010101] mt-0.5">-</div>
+                        </div>
+                        <div id="resTrackingBox" onclick="copyTrackingNumber()" title="Klik untuk menyalin No. Resi" class="hidden bg-gray-50 hover:bg-gray-100 rounded-xl p-3 border border-gray-200 cursor-pointer transition group">
+                            <div class="text-gray-500 font-bold uppercase flex items-center justify-between gap-1">
+                                <span>No. Resi</span>
+                                <i class="fa-regular fa-copy text-[11px] text-gray-400 group-hover:text-[#010101] transition"></i>
+                            </div>
+                            <div id="resTracking" class="font-mono font-extrabold text-sm text-[#010101] mt-0.5 break-all">-</div>
+                        </div>
+                    </div>
+
+                    <!-- Stepper Horizontal 6 Tahap -->
+                    <div class="pt-1">
+                        <div class="text-xs font-extrabold uppercase text-gray-600 mb-3">Progres Pesanan</div>
+                        <div class="w-full pb-1">
+                            <div id="stepperHorizontal" class="flex items-start justify-between w-full gap-0.5 sm:gap-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Timeline Vertikal -->
+                    <div class="bg-gray-50 rounded-xl border border-gray-200 p-4">
+                        <div class="text-xs font-extrabold uppercase text-gray-600 mb-3">Riwayat Proses</div>
+                        <div id="timelineVertical" class="space-y-4"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan: Preview Nota (diambil dari Generator Nota Sohad Studio) -->
+            <div id="notaPreviewColumn" class="lg:col-span-5 flex flex-col items-center">
+                <div class="bg-slate-200 rounded-2xl border border-gray-300 w-full overflow-hidden shadow-lg flex flex-col">
+                    <div class="bg-[#010101] text-white px-4 py-2.5 flex items-center justify-between gap-2 text-sm font-semibold">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-receipt shrink-0"></i>
+                            <span class="truncate">Preview Struk / Nota</span>
+                        </div>
+                        <button
+                            type="button"
+                            id="btnDownloadNota"
+                            onclick="downloadNotaPNG()"
+                            class="bg-white hover:bg-gray-100 disabled:bg-gray-300 text-[#010101] font-bold text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shrink-0"
+                        >
+                            <i id="btnDownloadNotaIcon" class="fa-solid fa-download"></i>
+                            <span id="btnDownloadNotaText">Unduh Nota</span>
+                        </button>
+                    </div>
+
+                    <div class="p-4 sm:p-5 overflow-hidden flex justify-center items-start">
+                        <div id="notaScaleWrapper" class="relative mx-auto overflow-hidden">
+                            <div id="notaCanvas" class="shadow-lg shrink-0 origin-top-left">
+                                <!-- HEADER: LOGO & INFO PELANGGAN -->
+                                <div class="flex items-center justify-between gap-4 pb-3">
+                                    <div class="w-[54%] flex items-center">
+                                        <img src="https://raw.githubusercontent.com/sohadstudio/aset/main/Logo%20Secondary%20Horizontal%20Transparan.png"
+                                             alt="Sohad Studio"
+                                             crossorigin="anonymous"
+                                             class="h-[52px] w-auto object-contain object-left block"
+                                             onerror="this.style.display='none'">
+                                    </div>
+                                    <div class="w-[46%] text-[12.5px] leading-snug space-y-1">
+                                        <div class="flex items-end">
+                                            <span class="w-[54px] shrink-0 font-normal">a.n.</span>
+                                            <span class="mr-1.5 font-normal">:</span>
+                                            <span id="viewName" class="border-b border-dotted border-[#010101] flex-1 min-h-[16px] font-bold truncate"></span>
+                                        </div>
+                                        <div class="flex items-end">
+                                            <span class="w-[54px] shrink-0 font-normal">No. WA</span>
+                                            <span class="mr-1.5 font-normal">:</span>
+                                            <span id="viewWA" class="border-b border-dotted border-[#010101] flex-1 min-h-[16px] font-normal truncate"></span>
+                                        </div>
+                                        <div class="flex items-end">
+                                            <span class="w-[54px] shrink-0 font-normal">Tanggal</span>
+                                            <span class="mr-1.5 font-normal">:</span>
+                                            <span id="viewDate" class="border-b border-dotted border-[#010101] flex-1 min-h-[16px] font-normal truncate"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- BARIS NO. PESANAN -->
+                                <div class="flex items-center justify-between border-t-[1.5px] border-b-[1.5px] border-[#010101] bg-[#f1f2f4] px-2 py-1.5 text-[13.5px] font-extrabold mb-2">
+                                    <span>NO. PESANAN</span>
+                                    <span id="viewOrderNo" class="font-mono-order tracking-wide">-</span>
+                                </div>
+
+                                <!-- TABEL ITEM -->
+                                <table class="nota-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 11%;">QTY</th>
+                                            <th style="width: 49%;">KETERANGAN</th>
+                                            <th style="width: 20%;">HARGA</th>
+                                            <th style="width: 20%;">JUMLAH</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="viewTableBody"></tbody>
+                                </table>
+
+                                <!-- STATUS & TOTAL -->
+                                <div class="mt-3.5 space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <div id="viewStatus" class="border-[1.5px] border-[#010101] rounded-md px-3 py-1.5 text-[13px] font-extrabold bg-[#f1f2f4] uppercase tracking-wide">
+                                            STATUS: LUNAS
+                                        </div>
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="text-[14.5px] font-extrabold">TOTAL</span>
+                                            <div id="viewTotal" class="border-[1.5px] border-[#010101] rounded-md px-3 py-1 text-[15px] font-extrabold min-w-[115px] text-right bg-[#f9fafb]">
+                                                0
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Box DP / Sisa (muncul otomatis jika status DP) -->
+                                    <div id="viewDpBox" class="hidden border-[1.5px] border-[#010101] rounded-md px-3 py-1.5 bg-[#f9fafb] text-[12.5px] font-extrabold space-y-0.5">
+                                        <div class="flex justify-between"><span>DP / DIBAYAR</span><span id="viewPaid" class="num-geist">Rp 0</span></div>
+                                        <div class="flex justify-between border-t border-dotted border-[#010101] pt-0.5"><span>SISA / KURANG</span><span id="viewRemaining" class="num-geist">Rp 0</span></div>
+                                    </div>
+                                </div>
+
+                                <!-- BANNER KEBIJAKAN -->
+                                <div class="mt-3 bg-[#010101] text-white text-center font-extrabold text-[12.5px] tracking-normal py-1.5 px-3 rounded-[4px] uppercase whitespace-nowrap">
+                                    PESANAN YANG SUDAH DISETUJUI TIDAK DAPAT DIKEMBALIKAN
+                                </div>
+
+                                <!-- LAYANAN ONLINE -->
+                                <div class="mt-2.5 border-[1.5px] border-[#010101] rounded-lg px-3 py-1.5 flex items-center justify-between text-[13px] font-extrabold">
+                                    <span>LAYANAN ONLINE 24 JAM VIA WA</span>
+                                    <span class="flex items-center gap-1.5 text-[14.5px]">
+                                        <i class="fa-brands fa-whatsapp text-[17px]"></i>
+                                        <span>0851 1131 1421</span>
+                                    </span>
+                                </div>
+
+                                <!-- FOOTER KONTAK -->
+                                <div class="mt-2.5 px-1 flex items-center justify-between text-[12px] font-bold">
+                                    <span class="flex items-center gap-1.5">
+                                        <i class="fa-regular fa-envelope text-[13.5px]"></i>
+                                        <span>sohadstudio@gmail.com</span>
+                                    </span>
+                                    <span class="flex items-center gap-1.5">
+                                        <i class="fa-brands fa-instagram text-[13.5px]"></i>
+                                        <span>sohadstudio.id</span>
+                                    </span>
+                                    <span class="flex items-center gap-1.5">
+                                        <i class="fa-brands fa-tiktok text-[13px]"></i>
+                                        <span>sohadstudio.id</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 bg-[#010101] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl opacity-0 translate-y-4 pointer-events-none transition-all duration-200"></div>
+
+    <script>
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzX4392-OiNXwAp8qB2hidjnO9piGI0yeOKtJcy2xN0RaZfHqy3MrBPjxuNzft6LRfI4w/exec';
+
+        const ORDER_STAGES = [
+            { label: 'Antri', short: '1. Antri', icon: 'fa-clock' },
+            { label: 'Diterima', short: '2. Diterima', icon: 'fa-inbox' },
+            { label: 'Proses Desain / Cetak', short: '3. Desain / Cetak', icon: 'fa-wand-magic-sparkles' },
+            { label: 'Siap Ambil / Kirim', short: '4. Siap Kirim', icon: 'fa-box-open' },
+            { label: 'Sedang Dikirim Expedisi', short: '5. Dikirim', icon: 'fa-truck-fast' },
+            { label: 'Terkirim / Selesai', short: '6. Selesai', icon: 'fa-circle-check' }
+        ];
+
+        let activeOrder = null;
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+                el.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        function setLoading(isLoading) {
+            const btn = document.getElementById('btnSearchOrder');
+            const icon = document.getElementById('btnSearchIcon');
+            const text = document.getElementById('btnSearchText');
+            const loadingState = document.getElementById('loadingState');
+            const emptyState = document.getElementById('emptyState');
+            const resultSection = document.getElementById('resultSection');
+
+            if (btn) btn.disabled = isLoading;
+            if (icon) icon.className = isLoading ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-magnifying-glass';
+            if (text) text.textContent = isLoading ? 'Melacak...' : 'Lacak';
+
+            if (isLoading) {
+                loadingState.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                resultSection.classList.add('hidden');
+            } else {
+                loadingState.classList.add('hidden');
+            }
+        }
+
+        function formatRupiah(num) {
+            return Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function formatRp(num) {
+            return 'Rp ' + formatRupiah(num);
+        }
+
+        function formatLogDate(raw) {
+            if (!raw) return '-';
+            const s = String(raw).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const [y, m, d] = s.split('-');
+                return `${d}/${m}/${y}`;
+            }
+            return s;
+        }
+
+        function formatLogText(rawText) {
+            return String(rawText || '').replace(/TMP-[A-Za-z0-9_-]+/gi, 'Belum ada');
+        }
+
+        function getExpeditionTrackingInfo(deliveryMethod, trackingNumber) {
+            const method = String(deliveryMethod || '').trim().toLowerCase();
+            const resi = String(trackingNumber || '').trim();
+            const encodedResi = encodeURIComponent(resi);
+
+            if (method.includes('j&t cargo') || method.includes('jnt cargo')) {
+                return {
+                    name: 'J&T Cargo',
+                    domain: 'jtcargo.id',
+                    url: resi ? `https://www.jtcargo.id/waybill?waybill=${encodedResi}` : 'https://www.jtcargo.id/'
+                };
+            }
+            if (method.includes('j&t') || method.includes('jnt')) {
+                return {
+                    name: 'J&T Express',
+                    domain: 'jet.co.id',
+                    url: resi ? `https://jet.co.id/track?bills=${encodedResi}` : 'https://jet.co.id/track'
+                };
+            }
+            if (method.includes('spx') || method.includes('shopee')) {
+                return {
+                    name: 'SPX Express',
+                    domain: 'spx.co.id',
+                    url: resi ? `https://spx.co.id/track?${encodedResi}` : 'https://spx.co.id/'
+                };
+            }
+            if (method.includes('jne trucking') || method.includes('jtr')) {
+                return {
+                    name: 'JNE Trucking',
+                    domain: 'jne.co.id',
+                    url: resi ? `https://www.jne.co.id/tracking-package?awb=${encodedResi}` : 'https://www.jne.co.id/'
+                };
+            }
+            if (method.includes('jne')) {
+                return {
+                    name: 'JNE Express',
+                    domain: 'jne.co.id',
+                    url: resi ? `https://www.jne.co.id/tracking-package?awb=${encodedResi}` : 'https://www.jne.co.id/'
+                };
+            }
+            const label = String(deliveryMethod || 'Ekspedisi').trim() || 'Ekspedisi';
+            return { name: label, domain: '', url: '' };
+        }
+
+        function buildExpeditionLogText(order, rawText) {
+            const baseText = formatLogText(rawText || '');
+            const rawResi = String(order?.trackingNumber || '').trim();
+            const resiLabel = rawResi || '(Belum ada)';
+            const exp = getExpeditionTrackingInfo(order?.deliveryMethod, rawResi);
+
+            if (baseText.toLowerCase().includes('dengan nomor resi')) {
+                return baseText;
+            }
+
+            const faviconHtml = exp.domain
+                ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(exp.domain)}&sz=32" alt="" class="w-3.5 h-3.5 rounded-sm shrink-0 object-contain" onerror="this.style.display='none'">`
+                : `<i class="fa-solid fa-truck-fast text-[11px] shrink-0"></i>`;
+
+            const webPart = exp.url
+                ? `<a href="${escapeHtml(exp.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 align-middle px-2.5 py-1 mx-0.5 rounded-lg bg-white border border-gray-300 hover:border-[#010101] hover:bg-gray-100 text-[#010101] font-bold text-[11px] shadow-xs transition">${faviconHtml}<span>${escapeHtml(exp.name)}</span><i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-gray-400"></i></a>`
+                : `<span class="font-bold text-[#010101]">${escapeHtml(exp.name)}</span>`;
+
+            return `Pesanan sedang dalam perjalanan pengiriman ekspedisi, Dengan nomor resi : <span class="font-mono font-bold text-[#010101]">${escapeHtml(resiLabel)}</span>, Silahkan lacak pesanan anda di Web ${webPart}.`;
+        }
+
+        function getDisplayCode(order) {
+            if (!order) return '-';
+            const mId = String(order.orderId || '').trim();
+            if (mId && !mId.toUpperCase().startsWith('TMP-') && mId !== 'Belum Diisi') return mId;
+            const rawId = String(order.id || '').trim();
+            if (!rawId || rawId.toUpperCase().startsWith('TMP-')) return 'Belum Diisi';
+            return rawId;
+        }
+
+        function isCodOrder(order) {
+            return String(order?.paymentStatus || '').trim().toUpperCase() === 'COD';
+        }
+
+        function isDpOrder(order) {
+            if (!order || isCodOrder(order)) return false;
+            return String(order.paymentStatus || '').trim().toUpperCase() === 'DP' || (Number(order.remainingAmount) || 0) > 0;
+        }
+
+        function normalizeStageLabel(rawStage, isExpedition) {
+            const s = String(rawStage || 'Antri').trim().toLowerCase();
+            if (!s) return 'Antri';
+            if (s.includes('selesai') || s.includes('terkirim')) return 'Terkirim / Selesai';
+            if (s.includes('sedang dikirim') || s.includes('expedisi') || s.includes('ekspedisi')) {
+                return isExpedition ? 'Sedang Dikirim Expedisi' : 'Terkirim / Selesai';
+            }
+            if (s.includes('siap ambil') || s.includes('siap kirim')) return 'Siap Ambil / Kirim';
+            if (s.includes('desain') || s.includes('cetak') || s.includes('proses')) return 'Proses Desain / Cetak';
+            if (s.includes('diterima')) return 'Diterima';
+            return 'Antri';
+        }
+
+        function copyOrderCodeOnly() {
+            const code = document.getElementById('resOrderCode')?.textContent || '';
+            if (!code || code === '-') return;
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Nomor pesanan disalin: ' + code);
+            } catch (e) {
+                showToast('Gagal menyalin.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function copyTrackingNumber() {
+            const resi = String(document.getElementById('resTracking')?.textContent || '').trim();
+            if (!resi || resi === '-' || resi.toLowerCase() === 'belum ada') return;
+            const ta = document.createElement('textarea');
+            ta.value = resi;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Nomor resi disalin: ' + resi);
+            } catch (e) {
+                showToast('Gagal menyalin nomor resi.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /* Menyesuaikan skala preview nota agar pas & tidak terlalu besar di semua layar */
+        function fitNotaPreview() {
+            const wrapper = document.getElementById('notaScaleWrapper');
+            const canvas = document.getElementById('notaCanvas');
+            if (!wrapper || !canvas || !wrapper.parentElement) return;
+
+            const parentStyle = window.getComputedStyle(wrapper.parentElement);
+            const padX = parseFloat(parentStyle.paddingLeft) + parseFloat(parentStyle.paddingRight);
+            const availableW = Math.max(240, wrapper.parentElement.clientWidth - padX);
+            const naturalW = 520;
+            const naturalH = canvas.offsetHeight || 620;
+
+            const scale = Math.min(0.78, availableW / naturalW);
+
+            canvas.style.transform = `scale(${scale})`;
+            wrapper.style.width = `${Math.round(naturalW * scale)}px`;
+            wrapper.style.height = `${Math.round(naturalH * scale)}px`;
+        }
+
+        /* Unduh Nota PNG Resolusi Tinggi menggunakan html-to-image */
+        async function downloadNotaPNG() {
+            if (!activeOrder) {
+                showToast('Muat pesanan terlebih dahulu.');
+                return;
+            }
+            const btn = document.getElementById('btnDownloadNota');
+            const icon = document.getElementById('btnDownloadNotaIcon');
+            const text = document.getElementById('btnDownloadNotaText');
+            const node = document.getElementById('notaCanvas');
+            const orderNo = (getDisplayCode(activeOrder) || 'NOTA').replace(/[\/\\?%*:|"<>]/g, '').trim();
+            const customerName = String(activeOrder.customerName || 'Pelanggan').replace(/[\/\\?%*:|"<>]/g, '').trim() || 'Pelanggan';
+            const fileName = `Nota ${customerName} (${orderNo}).png`;
+
+            btn.disabled = true;
+            if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+            if (text) text.textContent = 'Menyiapkan PNG...';
+
+            try {
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+                const dataUrl = await htmlToImage.toPng(node, {
+                    quality: 1,
+                    pixelRatio: 3,
+                    width: 520,
+                    backgroundColor: '#ffffff',
+                    cacheBust: true,
+                    style: {
+                        margin: '0',
+                        boxShadow: 'none',
+                        transform: 'none'
+                    }
+                });
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast(`Nota ${customerName} (${orderNo}) berhasil diunduh!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal mengunduh PNG. Silakan coba lagi.');
+            } finally {
+                btn.disabled = false;
+                if (icon) icon.className = 'fa-solid fa-download';
+                if (text) text.textContent = 'Unduh Nota';
+            }
+        }
+
+        async function handleSearchOrder(rawQuery) {
+            const query = String(rawQuery || '').trim();
+            if (!query) {
+                showToast('Masukkan nomor pesanan terlebih dahulu.');
+                return;
+            }
+            const qLower = query.toLowerCase();
+            setLoading(true);
+            document.getElementById('statusHint').textContent = 'Menghubungi database Sohad Studio...';
+
+            try {
+                const res = await fetch(`${APPS_SCRIPT_URL}?action=getRiwayat`, { cache: 'no-store' });
+                const json = await res.json();
+                const list = (json && json.status === 'ok' && Array.isArray(json.data)) ? json.data : [];
+
+                const match = list.find(o =>
+                    [o.id, o.orderId].some(v => String(v || '').trim().toLowerCase() === qLower)
+                );
+
+                setLoading(false);
+
+                if (!match) {
+                    activeOrder = null;
+                    document.getElementById('emptyState').classList.remove('hidden');
+                    document.getElementById('emptyStateText').textContent = `Pesanan "${query}" tidak ditemukan.`;
+                    return;
+                }
+
+                renderOrder(match);
+                document.getElementById('statusHint').textContent = 'Status terbaru berhasil dimuat dari database.';
+            } catch (err) {
+                setLoading(false);
+                document.getElementById('emptyState').classList.remove('hidden');
+                document.getElementById('emptyStateText').textContent = 'Gagal terhubung ke server database.';
+            }
+        }
+
+        function renderOrder(order) {
+            activeOrder = order;
+            const code = getDisplayCode(order);
+
+            const deliveryMethod = String(order.deliveryMethod || 'Ambil Ditempat').trim();
+            const isAmbilDitempat = deliveryMethod.toLowerCase() === 'ambil ditempat';
+            const hasTracking = Boolean(String(order.trackingNumber || '').trim());
+            const isExpedition = !isAmbilDitempat || hasTracking;
+
+            const visibleStages = isExpedition
+                ? ORDER_STAGES
+                : ORDER_STAGES.filter(s => s.label !== 'Sedang Dikirim Expedisi').map((s, i) => ({
+                    ...s,
+                    short: `${i + 1}. ${s.label === 'Terkirim / Selesai' ? 'Selesai' : s.label === 'Proses Desain / Cetak' ? 'Desain / Cetak' : s.label === 'Siap Ambil / Kirim' ? 'Siap Ambil' : s.label}`
+                }));
+
+            const stageNames = visibleStages.map(s => s.label);
+            const rawStageSource = (Array.isArray(order.logs) && order.logs.length > 0 && order.logs[0]?.stage)
+                ? order.logs[0].stage
+                : (order.orderStage || 'Antri');
+            const normalizedStage = normalizeStageLabel(rawStageSource, isExpedition);
+            const currentStage = stageNames.includes(normalizedStage) ? normalizedStage : 'Antri';
+            const stageIdx = stageNames.indexOf(currentStage);
+
+            document.getElementById('emptyState').classList.add('hidden');
+            const resultSection = document.getElementById('resultSection');
+            const trackingColumn = document.getElementById('trackingColumn');
+            const notaPreviewColumn = document.getElementById('notaPreviewColumn');
+            const isAntri = currentStage === 'Antri';
+
+            resultSection.classList.remove('hidden');
+            if (notaPreviewColumn) {
+                notaPreviewColumn.classList.toggle('hidden', isAntri);
+            }
+            if (trackingColumn) {
+                trackingColumn.className = isAntri ? 'lg:col-span-12 space-y-4' : 'lg:col-span-7 space-y-4';
+            }
+            if (resultSection) {
+                resultSection.className = isAntri
+                    ? 'grid grid-cols-1 gap-5 items-start pt-2'
+                    : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-2';
+            }
+
+            document.getElementById('resOrderCode').textContent = code;
+            document.getElementById('resMeta').textContent = `a.n. ${order.customerName || '-'} • Tanggal ${order.dateStr || '-'}`;
+            document.getElementById('resSource').textContent = order.source || 'Kasir Toko';
+            document.getElementById('resDelivery').textContent = deliveryMethod;
+
+            const stage4Short = isExpedition ? '4. Siap Kirim' : '4. Siap Ambil';
+            const stage4Icon = isExpedition ? 'fa-truck-fast' : 'fa-store';
+
+            const infoGrid = document.getElementById('resInfoGrid');
+            const trackingBox = document.getElementById('resTrackingBox');
+            if (isAmbilDitempat && !hasTracking) {
+                trackingBox.classList.add('hidden');
+                infoGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs';
+            } else {
+                trackingBox.classList.remove('hidden');
+                infoGrid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs';
+                document.getElementById('resTracking').textContent = order.trackingNumber || '-';
+            }
+
+            const isCOD = isCodOrder(order);
+            const isDP = isDpOrder(order);
+            const payBadge = document.getElementById('resPaymentBadge');
+            if (isDP) {
+                payBadge.textContent = `DP (Sisa ${formatRp(order.remainingAmount)})`;
+                payBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 shrink-0';
+            } else if (isCOD) {
+                payBadge.textContent = 'COD (BAYAR DI TEMPAT)';
+                payBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-800 shrink-0';
+            } else {
+                payBadge.textContent = 'LUNAS';
+                payBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 shrink-0';
+            }
+
+            const stepperEl = document.getElementById('stepperHorizontal');
+            stepperEl.innerHTML = visibleStages.map((st, idx) => {
+                const isActive = idx <= stageIdx;
+                const lineCls = idx < stageIdx ? 'bg-[#010101]' : 'bg-gray-200';
+                const circleCls = isActive
+                    ? 'bg-[#010101] text-white border-[#010101]'
+                    : 'bg-white text-gray-400 border-gray-300';
+                const labelCls = isActive ? 'text-[#010101] font-extrabold' : 'text-gray-400 font-semibold';
+                const stageShort = st.label === 'Siap Ambil / Kirim' ? stage4Short : st.short;
+                const stageIcon = st.label === 'Siap Ambil / Kirim' ? stage4Icon : st.icon;
+
+                return `
+                    <div class="flex-1 min-w-0 flex flex-col items-center relative">
+                        ${idx < visibleStages.length - 1 ? `<div class="absolute top-[22px] sm:top-[26px] left-1/2 w-full h-[2.5px] sm:h-[3px] ${lineCls} z-0"></div>` : ''}
+                        <div class="relative z-10 w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-full border-2 flex items-center justify-center text-base sm:text-lg ${circleCls} shadow-xs shrink-0">
+                            <i class="fa-solid ${stageIcon}"></i>
+                        </div>
+                        <div class="text-[10px] sm:text-xs text-center mt-2 leading-tight px-0.5 break-words w-full ${labelCls}">${stageShort}</div>
+                    </div>
+                `;
+            }).join('');
+
+            const timelineEl = document.getElementById('timelineVertical');
+            const logs = Array.isArray(order.logs) && order.logs.length > 0
+                ? order.logs
+                : [{ date: order.dateStr || '-', time: '--:-- WIB', stage: currentStage, text: `Status saat ini: ${currentStage}` }];
+
+            timelineEl.innerHTML = logs.map((log, idx) => {
+                const isLatest = idx === 0;
+                const isLast = idx === logs.length - 1;
+                const stageName = log.stage || currentStage;
+                const isShippingLog = stageName.toLowerCase().includes('sedang dikirim expedisi') || stageName.toLowerCase().includes('dikirim');
+                const descHtml = isShippingLog
+                    ? buildExpeditionLogText(order, log.text)
+                    : escapeHtml(formatLogText(log.text || ''));
+                return `
+                    <div class="flex gap-3 relative">
+                        <div class="flex flex-col items-center">
+                            <span class="w-3.5 h-3.5 rounded-full ${isLatest ? 'bg-emerald-600' : 'bg-gray-300'} shrink-0 mt-0.5"></span>
+                            ${!isLast ? `<div class="w-[2px] flex-1 bg-gray-200 mt-1"></div>` : ''}
+                        </div>
+                        <div class="pb-1 min-w-0">
+                            <div class="text-[11px] font-semibold text-gray-500 num-geist">
+                                ${formatLogDate(log.date)} <span class="mx-1 text-gray-300">|</span> ${log.time || '--:--'}
+                            </div>
+                            <div class="text-sm font-extrabold text-[#010101] mt-0.5">${escapeHtml(stageName)}</div>
+                            <div class="text-xs text-gray-600 mt-0.5">${descHtml}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            /* Render Data ke Nota (#notaCanvas) */
+            document.getElementById('viewOrderNo').textContent = code;
+            document.getElementById('viewName').textContent = order.customerName || '';
+            document.getElementById('viewWA').textContent = order.customerPhone && order.customerPhone !== '-' ? order.customerPhone : '';
+            document.getElementById('viewDate').textContent = order.dateStr || '';
+
+            const tbody = document.getElementById('viewTableBody');
+            const items = Array.isArray(order.items) ? order.items : [];
+            const MIN_ROWS = isDP ? 9 : 11;
+            let grandTotal = 0;
+            let rowsHtml = '';
+
+            items.forEach(item => {
+                const qty = Number(item.qty) || 0;
+                const price = Number(item.price) || 0;
+                const jumlah = qty * price;
+                grandTotal += jumlah;
+                rowsHtml += `
+                    <tr>
+                        <td style="text-align:center;">${qty > 0 ? qty : ''}</td>
+                        <td style="text-align:left;">${escapeHtml(item.name || '-')}</td>
+                        <td style="text-align:right;">${price > 0 ? formatRupiah(price) : ''}</td>
+                        <td style="text-align:right;">${jumlah > 0 ? formatRupiah(jumlah) : ''}</td>
+                    </tr>
+                `;
+            });
+
+            const emptyCount = Math.max(0, MIN_ROWS - items.length);
+            for (let i = 0; i < emptyCount; i++) {
+                rowsHtml += `<tr><td></td><td></td><td></td><td></td></tr>`;
+            }
+            tbody.innerHTML = rowsHtml;
+
+            const total = Number(order.total ?? grandTotal) || 0;
+            const paid = Number(order.paidAmount ?? total) || 0;
+            const rem = isCOD ? 0 : (Number(order.remainingAmount ?? Math.max(0, total - paid)) || 0);
+
+            document.getElementById('viewTotal').textContent = formatRupiah(total);
+
+            const viewStatus = document.getElementById('viewStatus');
+            const viewDpBox = document.getElementById('viewDpBox');
+            if (isDP) {
+                viewStatus.textContent = 'STATUS: DP';
+                viewStatus.className = 'border-[1.5px] border-[#010101] rounded-md px-3 py-1.5 text-[13px] font-extrabold bg-[#010101] text-white uppercase tracking-wide';
+                viewDpBox.classList.remove('hidden');
+                document.getElementById('viewPaid').textContent = formatRp(paid);
+                document.getElementById('viewRemaining').textContent = formatRp(rem);
+            } else if (isCOD) {
+                viewStatus.textContent = 'STATUS: COD';
+                viewStatus.className = 'border-[1.5px] border-[#010101] rounded-md px-3 py-1.5 text-[13px] font-extrabold bg-[#010101] text-white uppercase tracking-wide';
+                viewDpBox.classList.add('hidden');
+            } else {
+                viewStatus.textContent = 'STATUS: LUNAS';
+                viewStatus.className = 'border-[1.5px] border-[#010101] rounded-md px-3 py-1.5 text-[13px] font-extrabold bg-[#f1f2f4] text-[#010101] uppercase tracking-wide';
+                viewDpBox.classList.add('hidden');
+            }
+
+            if (!isAntri) {
+                requestAnimationFrame(fitNotaPreview);
+            }
+        }
+
+        window.addEventListener('resize', fitNotaPreview);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+            const orderFromUrl = (
+                params.get('order') ||
+                params.get('orderId') ||
+                params.get('no') ||
+                params.get('id') ||
+                hashParams.get('order') ||
+                hashParams.get('id') ||
+                ''
+            ).trim();
+
+            if (orderFromUrl) {
+                const input = document.getElementById('searchOrderInput');
+                if (input) {
+                    input.value = orderFromUrl;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (typeof handleSearchOrder === 'function') {
+                    handleSearchOrder(orderFromUrl);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
